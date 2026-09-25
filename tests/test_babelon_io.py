@@ -1,0 +1,175 @@
+"""Tests for the parse/convert IO layer."""
+
+import glob
+import io
+import json
+import os
+import tempfile
+import unittest
+
+from rdflib import Literal
+
+from babelon.babelon_io import (
+    _get_writer_function,
+    convert_file,
+    parse_file,
+    to_babelon_linkml_document,
+    to_json,
+    to_owl_graph,
+    write_json,
+    write_owl,
+)
+from babelon.utils import BabelonDataFrame
+from tests.constants import (
+    _create_empty_example_for_testing,
+    _create_simple_example_for_testing,
+    test_out_dir,
+)
+
+
+class TestWriterDispatch(unittest.TestCase):
+    """Tests for choosing a writer from an output format."""
+
+    def test_known_formats_resolve(self):
+        """The supported serialisations map to their writer."""
+        func, tag = _get_writer_function(output_format="json", output=io.StringIO())
+        self.assertIs(write_json, func)
+        self.assertEqual("json", tag)
+
+        func, tag = _get_writer_function(output_format="owl", output=io.StringIO())
+        self.assertIs(write_owl, func)
+        self.assertEqual("owl", tag)
+
+    def test_unknown_format_raises(self):
+        """An unsupported serialisation is rejected with a clear error."""
+        with self.assertRaises(ValueError) as ctx:
+            _get_writer_function(output_format="yaml", output=io.StringIO())
+        self.assertIn("yaml", str(ctx.exception))
+
+
+class TestWriters(unittest.TestCase):
+    """Tests for the individual serialisation writers."""
+
+    def setUp(self) -> None:
+        """Build a small profile to serialise."""
+        self.bdf = BabelonDataFrame(df=_create_simple_example_for_testing())
+
+    def test_write_json_emits_parseable_json(self):
+        """The JSON writer produces a document with the expected shape."""
+        out = io.StringIO()
+        write_json(self.bdf, out, serialisation="json")
+        data = json.loads(out.getvalue())
+
+        self.assertIn("translations", data)
+        self.assertEqual(2, len(data["translations"]))
+        self.assertEqual("HP:0001945", data["translations"][0]["subject_id"])
+
+    def test_write_json_rejects_other_serialisations(self):
+        """Asking the JSON writer for another format is an error."""
+        with self.assertRaises(ValueError):
+            write_json(self.bdf, io.StringIO(), serialisation="yaml")
+
+    def test_write_owl_emits_turtle(self):
+        """The OWL writer produces Turtle carrying the translations."""
+        out = io.StringIO()
+        write_owl(self.bdf, out, serialisation="owl")
+        turtle = out.getvalue()
+
+        self.assertIn("owl:Axiom", turtle)
+        self.assertIn("Fieber", turtle)
+
+    def test_write_owl_rejects_other_serialisations(self):
+        """Asking the OWL writer for another format is an error."""
+        with self.assertRaises(ValueError):
+            write_owl(self.bdf, io.StringIO(), serialisation="json")
+
+
+class TestGraphConversion(unittest.TestCase):
+    """Tests for the RDF/OWL conversion."""
+
+    def test_translations_become_language_tagged_literals(self):
+        """A translation is attached to its term with the right language tag."""
+        graph = to_owl_graph(BabelonDataFrame(df=_create_simple_example_for_testing()))
+        literals = [o for o in graph.objects() if isinstance(o, Literal) and o.language == "de"]
+        self.assertIn("Fieber", [str(literal) for literal in literals])
+
+    def test_empty_profile_produces_a_minimal_graph(self):
+        """An empty profile still yields a well-formed graph."""
+        graph = to_owl_graph(BabelonDataFrame(df=_create_empty_example_for_testing()))
+        self.assertEqual(1, len(graph))
+
+    def test_linkml_document_round_trips_every_row(self):
+        """Each TSV row becomes one translation in the LinkML document."""
+        doc = to_babelon_linkml_document(BabelonDataFrame(df=_create_simple_example_for_testing()))
+        self.assertEqual(2, len(doc["translations"]))
+
+    def test_to_json_matches_the_linkml_document(self):
+        """The JSON projection carries the same translations."""
+        data = to_json(BabelonDataFrame(df=_create_simple_example_for_testing()))
+        self.assertEqual(2, len(data["translations"]))
+
+    @unittest.expectedFailure
+    def test_conversion_does_not_leak_temporary_files(self):
+        """KNOWN BUG: every conversion leaves a temp file behind.
+
+        ``to_babelon_linkml_document`` writes the frame to a
+        ``NamedTemporaryFile(delete=False)`` so LinkML's TSVLoader can read it
+        back, but never unlinks it. Remove this expectation once the temp file
+        is cleaned up (or replaced with an in-memory load).
+        """
+        pattern = os.path.join(tempfile.gettempdir(), "tmp*")
+        before = set(glob.glob(pattern))
+        to_babelon_linkml_document(BabelonDataFrame(df=_create_simple_example_for_testing()))
+        self.assertEqual(before, set(glob.glob(pattern)))
+
+
+class TestConvertFile(unittest.TestCase):
+    """End-to-end tests for converting a babelon TSV on disk."""
+
+    def setUp(self) -> None:
+        """Write an input profile to disk."""
+        self.input_path = str(test_out_dir / "convert_input.babelon.tsv")
+        _create_simple_example_for_testing().to_csv(self.input_path, sep="\t", index=False)
+
+    def test_convert_to_json(self):
+        """A TSV converts to JSON when the format is given explicitly."""
+        out = io.StringIO()
+        convert_file(input_path=self.input_path, output=out, output_format="json")
+        self.assertEqual(2, len(json.loads(out.getvalue())["translations"]))
+
+    def test_convert_to_owl(self):
+        """A TSV converts to OWL when the format is given explicitly."""
+        out = io.StringIO()
+        convert_file(input_path=self.input_path, output=out, output_format="owl")
+        self.assertIn("owl:Axiom", out.getvalue())
+
+    def test_missing_input_is_rejected(self):
+        """A non-existent input file raises before any work is done."""
+        with self.assertRaises(FileNotFoundError):
+            convert_file(
+                input_path="definitely/not/here.tsv", output=io.StringIO(), output_format="json"
+            )
+
+    def test_logging_level_is_restored(self):
+        """Silencing LinkML during conversion does not leak into the caller."""
+        import logging
+
+        original = logging.getLogger().getEffectiveLevel()
+        convert_file(input_path=self.input_path, output=io.StringIO(), output_format="json")
+        self.assertEqual(original, logging.getLogger().getEffectiveLevel())
+
+
+class TestParseFile(unittest.TestCase):
+    """Tests for the parse entry point."""
+
+    def test_unsupported_extension_is_rejected(self):
+        """A format babelon cannot read is reported clearly."""
+        out_path = str(test_out_dir / "parse_output.babelon.tsv")
+        with open(out_path, "w") as handle:
+            with self.assertRaises(ValueError) as ctx:
+                parse_file(input_path="something.obo", output_path=handle)
+        self.assertIn("obo", str(ctx.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()
