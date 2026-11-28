@@ -108,7 +108,39 @@ class TestGraphConversion(unittest.TestCase):
         data = to_json(BabelonDataFrame(df=_create_simple_example_for_testing()))
         self.assertEqual(2, len(data["translations"]))
 
-    @unittest.expectedFailure
+    def _round_trip_source_value(self, value: str) -> str:
+        """Put ``value`` into the first row's source_value and return it after conversion."""
+        df = _create_simple_example_for_testing()
+        df.loc[0, "source_value"] = value
+        data = to_json(BabelonDataFrame(df=df))
+        self.assertEqual(2, len(data["translations"]))
+        return data["translations"][0]["source_value"]
+
+    def test_line_break_in_value_survives_conversion(self):
+        """A value with a line break does not split the row (#59)."""
+        value = "Absence of a region of the retina,\nit is hypoplastic."
+        self.assertEqual(value, self._round_trip_source_value(value))
+
+    def test_double_quote_in_value_is_not_wrapped(self):
+        """A value with double quotes comes out unchanged (#59)."""
+        value = 'Absence of a so-called "bare" sclera.'
+        self.assertEqual(value, self._round_trip_source_value(value))
+
+    def test_tab_and_backslash_in_value_survive_conversion(self):
+        """Tabs and backslashes are escaped on the way out and restored on the way in."""
+        value = "a\tb \\ c"
+        self.assertEqual(value, self._round_trip_source_value(value))
+
+    def test_double_quote_survives_owl_conversion(self):
+        """The OWL output carries the quoted definition without wrapping quotes (#59)."""
+        df = _create_simple_example_for_testing()
+        df.loc[0, "translation_value"] = 'Ein sogenanntes "Fieber".'
+        graph = to_owl_graph(BabelonDataFrame(df=df))
+        literals = [
+            str(o) for o in graph.objects() if isinstance(o, Literal) and o.language == "de"
+        ]
+        self.assertIn('Ein sogenanntes "Fieber".', literals)
+
     def test_conversion_does_not_leak_temporary_files(self):
         """KNOWN BUG: every conversion leaves a temp file behind.
 

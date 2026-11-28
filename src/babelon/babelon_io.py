@@ -1,7 +1,9 @@
 """babelon.io."""
 
+import csv
 import json
 import logging
+import os
 import tempfile
 from typing import Callable, Dict, Optional, TextIO, Tuple
 
@@ -186,27 +188,29 @@ PREFIX babelon: <https://w3id.org/babelon/>
 
 def to_babelon_linkml_document(bdf: BabelonDataFrame):
     """Load a LinkML YAML representation from a BabelonDataFrame."""
-    df = bdf.df
-
-    with tempfile.NamedTemporaryFile(mode="w+", delete=False) as temp_file:
-        df.to_csv(
-            temp_file, sep="\t", index=False
-        )  # You can use index=False to exclude the index from the CSV
-        temp_file_path = temp_file.name
-
-    sv = SchemaView(SCHEMA_YAML)
     from babelon.dataclasses import Profile
 
+    df = bdf.df
     if df.empty:
         return Profile()
-    else:
-        babelon_translation = TSVLoader().loads(
+
+    # TSVLoader reads through json_flattener, which uses csv.QUOTE_NONE with a
+    # backslash escapechar. Write the temp file the same way: pandas' default
+    # QUOTE_MINIMAL would wrap values with quotes, tabs or line breaks in double
+    # quotes, which the reader keeps verbatim or splits into broken rows.
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".tsv", delete=False) as temp_file:
+        df.to_csv(temp_file, sep="\t", index=False, quoting=csv.QUOTE_NONE, escapechar="\\")
+        temp_file_path = temp_file.name
+
+    try:
+        return TSVLoader().loads(
             input=temp_file_path,
             target_class=Profile,
             index_slot=SlotDefinitionName("translations"),
-            schemaview=sv,
+            schemaview=SchemaView(SCHEMA_YAML),
         )
-    return babelon_translation
+    finally:
+        os.unlink(temp_file_path)
 
 
 def to_rdf_graph(bdf: BabelonDataFrame) -> Graph:
