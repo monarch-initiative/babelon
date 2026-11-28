@@ -14,6 +14,7 @@ from babelon.parsers.xliff import (
     _synonym_split_value,
     xliff_to_babelon,
 )
+from babelon.utils import drop_unknown_columns_babelon
 
 
 def _unit(unit_id, source, target, state="translated", source_lang="en", target_lang="nl"):
@@ -149,17 +150,19 @@ class TestXliffToBabelon(unittest.TestCase):
         )
         self.assertEqual("Fever", df_babelon.iloc[0]["source_value"])
 
-    @unittest.expectedFailure
     def test_translation_value_column_is_spelled_correctly(self):
-        """KNOWN BUG: the parser emits `translational_value`, not `translation_value`.
-
-        The schema slot is ``translation_value`` and every other babelon output
-        path spells it that way, so an XLIFF-derived TSV does not round trip.
-        See ``issues/issue_xliff_translation_value_typo.md``. Remove this
-        expectation once the key is fixed in ``xliff_to_babelon``.
-        """
+        """The parser emits the schema slot ``translation_value`` with the target text."""
         df_babelon, _ = xliff_to_babelon(_doc([_unit("HP_0001945_label", "Fever", "Koorts")]))
         self.assertIn("translation_value", df_babelon.columns)
+        self.assertNotIn("translational_value", df_babelon.columns)
+        self.assertEqual("Koorts", df_babelon.iloc[0]["translation_value"])
+
+    def test_translations_survive_unknown_column_filter(self):
+        """Every parsed column is a schema slot, so ``convert`` keeps the translations."""
+        df_babelon, _ = xliff_to_babelon(_doc([_unit("HP_0001945_label", "Fever", "Koorts")]))
+        filtered = drop_unknown_columns_babelon(df_babelon)
+        self.assertEqual(list(df_babelon.columns), list(filtered.columns))
+        self.assertEqual("Koorts", filtered.iloc[0]["translation_value"])
 
     @unittest.expectedFailure
     def test_identifiers_longer_than_hp_curies_are_parsed(self):
