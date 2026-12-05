@@ -87,10 +87,10 @@ def xliff_to_babelon(doc: Dict) -> Tuple[pd.DataFrame, pd.DataFrame]:
             # elif get_predicate_id == 'synonyms':
             predicate_id = get_predicate_id.replace("synonyms", "oboInOwl:exactSynonym")
         source_value = trans_unit["source"]["#text"]
-        translational_value = trans_unit["target"]["#text"]
+        translation_value = trans_unit["target"]["#text"]
 
         if predicate_id == "oboInOwl:exactSynonym":
-            all_synonyms = _synonym_split_value(translational_value)
+            all_synonyms = _synonym_split_value(translation_value)
             subject_id = _remove_redundant_whitespace(subject_id)
             translation_status = _remove_redundant_whitespace(translation_status)
 
@@ -110,7 +110,7 @@ def xliff_to_babelon(doc: Dict) -> Tuple[pd.DataFrame, pd.DataFrame]:
                     "subject_id": _remove_redundant_whitespace(subject_id),
                     "predicate_id": _remove_redundant_whitespace(predicate_id),
                     "source_value": _remove_redundant_whitespace(source_value),
-                    "translational_value": _remove_redundant_whitespace(translational_value),
+                    "translation_value": _remove_redundant_whitespace(translation_value),
                     "translation_status": _remove_redundant_whitespace(translation_status),
                 }
             )
