@@ -138,7 +138,7 @@ class DeepLTranslator(Translator):
     def __init__(self):
         """Instantiate DeepL translator with an API key."""
         self.api_key = os.environ["DEEPL_API_KEY"]
-        self.translator = deepl.Translator(self.api_key)
+        self.translator = deepl.DeepLClient(self.api_key)
 
     def model_name(self):
         """Return the unique name of the translation model."""

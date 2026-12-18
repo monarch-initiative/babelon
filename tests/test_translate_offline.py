@@ -157,7 +157,7 @@ class TestGetTranslatorModel(unittest.TestCase):
 
     def test_resolves_deepl(self):
         """'deepl' maps to the DeepL backend."""
-        with mock.patch.object(deepl, "Translator"):
+        with mock.patch.object(deepl, "DeepLClient"):
             self.assertIsInstance(get_translator_model("deepl"), DeepLTranslator)
 
     def test_unknown_model_raises_value_error(self):
@@ -333,7 +333,7 @@ class TestDeepLTranslator(unittest.TestCase):
         env = mock.patch.dict(os.environ, {"DEEPL_API_KEY": "test"})
         env.start()
         self.addCleanup(env.stop)
-        patcher = mock.patch("babelon.translate.deepl.Translator")
+        patcher = mock.patch("babelon.translate.deepl.DeepLClient")
         self.client_cls = patcher.start()
         self.addCleanup(patcher.stop)
         self.client = self.client_cls.return_value
