@@ -66,15 +66,10 @@ output_directory_option = click.option(
 
 
 @click.group()
-@click.option("-v", "--verbose", count=True)
-@click.option("-q", "--quiet", type=bool, is_flag=True, default=False)
+@click.option("-v", "--verbose", count=True, help="Increase logging output.")
+@click.option("-q", "--quiet", type=bool, is_flag=True, default=False, help="Only log errors.")
 def babelon(verbose=1, quiet=False) -> None:
-    """Command Line Interface for the main method for Babelon.
-
-    Args:
-        verbose (int, optional): Verbose flag.
-        quiet (bool, optional): Queit Flag.
-    """
+    """Babelon: manage ontology translations and language profiles."""  # noqa: DAR101
     if verbose > 2:
         info_log.setLevel(level=logging.INFO)
     elif verbose == 2:
@@ -95,7 +90,16 @@ def babelon(verbose=1, quiet=False) -> None:
 # @input_format_option
 @output_option
 def parse(input, output):
-    """Parse a file in one of the supported formats (such as obographs) into a Babelon TSV file."""
+    """Parse a file in one of the supported formats (currently XLIFF) into a Babelon TSV file.
+
+    Synonyms in the XLIFF file are written to a separate ROBOT template next to the
+    output, with `.babelon.` in the output file name replaced by `.synonyms.`.
+
+    Example:
+
+        \b
+        babelon parse hp-nl.xliff -o hp-nl.babelon.tsv
+    """  # noqa: DAR101, D301, D412
     parse_file(input_path=input, output_path=output)
 
 
@@ -110,11 +114,13 @@ def parse(input, output):
 @output_option
 @output_format_option
 def convert(input: str, drop_unknown_columns: bool, output: TextIO, output_format: str):
-    """Convert a Babelon file into a different format.
+    """Convert a Babelon file into a different format (owl or json).
 
     Example:
-        babelon convert my.babelon.tsv --output-format owl --output my.babelon.owl --drop-unknown-columns true
-    """  # noqa: DAR101
+
+        \b
+        babelon convert my.babelon.tsv --output-format owl -o my.babelon.owl
+    """  # noqa: DAR101, D301, D412
     convert_file(
         input_path=input,
         output=output,
@@ -140,7 +146,7 @@ def convert(input: str, drop_unknown_columns: bool, output: TextIO, output_forma
     "--update-existing",
     type=bool,
     default=False,
-    help="If true, all values will be translated, including the once already translated.",
+    help="If true, all values will be translated, including the ones already translated.",
 )
 @output_option
 def translate(input, model, language_code, update_existing, output):
@@ -150,10 +156,12 @@ def translate(input, model, language_code, update_existing, output):
     DEEPL_API_KEY or ANTHROPIC_API_KEY.
 
     Example:
+
+        \b
         export ANTHROPIC_API_KEY="<your-anthropic-api-key>"
-            babelon translate my.babelon.tsv --model claude-sonnet-5 \
+        babelon translate my.babelon.tsv --model claude-sonnet-5 \\
             --language-code de -o my.babelon-translated.tsv
-    """  # noqa: DAR101
+    """  # noqa: DAR101, D301, D412
     df = pd.read_csv(input, sep="\t")
     # If output is a real file (not stdout), write incrementally so that long-running
     # batches survive transient API failures with partial progress on disk.
@@ -224,16 +232,16 @@ def prepare_translation(
     """Prepare a babelon TSV file based on an ontology.
 
     Example:
-        babelon prepare-translation my.babelon.tsv \
-        --oak-adapter pronto:myont.obo \
-        --language-code de \
-        --field rdfs:label --field IAO:0000115 \
-        --output-source-changed tests/tmp/example-source-changed.babelon.tsv \
-        --output-not-translated tests/tmp/example-not-translated.babelon.tsv \
-        --include-not-translated false \
-        --update-translation-status true \
-        -o my.babelon-preprocessed.tsv
-    """  # noqa: DAR101
+
+        \b
+        babelon prepare-translation my.babelon.tsv \\
+            --oak-adapter pronto:myont.obo \\
+            --language-code de \\
+            --field rdfs:label --field IAO:0000115 \\
+            --output-source-changed my-changed.babelon.tsv \\
+            --output-not-translated my-not-translated.babelon.tsv \\
+            -o my-preprocessed.babelon.tsv
+    """  # noqa: DAR101, D301, D412
     ontology = get_adapter(oak_adapter)
     if input:
         df_babelon = pd.read_csv(input, sep="\t")
@@ -283,14 +291,16 @@ def _sort_drop_write_df(
 def statistics_translation_profile_command(
     input: Path,
 ):
-    """Take as an input a babelon profile (TSV) and returns some basic stats.
+    """Print basic statistics about a babelon TSV file.
 
-        number of translations by source_language, target_language
-        number of translations by source_language, target_language, predicate_id
-        number of translations by source_language, target_language, translation_status
-    Args:
-        input (Path): translation profile
-    """
+    Counts translations by source and target language, and additionally by
+    predicate_id and by translation_status.
+
+    Example:
+
+        \b
+        babelon statistics my.babelon.tsv
+    """  # noqa: DAR101, D301, D412
     statistics_translation_profile(input)
 
 
@@ -302,17 +312,19 @@ def statistics_translation_profile_command(
     "--update-translations",
     type=bool,
     default=False,
-    help="""If true, duplicate translations for the same term and property are merged.
-    "Translated values provided by a later babelon file are considered newer and will take precedence.""",
+    help="If true, duplicate translations for the same term and property are merged. "
+    "Translated values provided by a later babelon file are considered newer and take precedence.",
 )
 @output_option
 def merge(inputs, sort_tables, drop_unknown_columns, update_translations, output):
     """Merge multiple babelon TSV files into one.
 
     Example:
-        babelon merge my1.babelon.tsv my2.babelon.tsv -o my.babelon-merged.tsv \
-          --drop-unknown-columns true --sort-tables true
-    """  # noqa: DAR101
+
+        \b
+        babelon merge my1.babelon.tsv my2.babelon.tsv -o my-merged.babelon.tsv \\
+            --drop-unknown-columns true --sort-tables true
+    """  # noqa: DAR101, D301, D412
     df = pd.read_csv(inputs[0], sep="\t")
 
     # Loop through the rest of the input files and concatenate each DataFrame
@@ -358,13 +370,17 @@ def merge(inputs, sort_tables, drop_unknown_columns, update_translations, output
 )
 @output_option
 def prepare_ontology_for_crowdin(oak_adapter, top_level_term, output):
-    """Merge multiple babelon TSV files into one.
+    """Create an XLIFF file from an ontology for translation in Crowdin.
+
+    Writes one translation unit for the label, the definition and the exact
+    synonyms of every descendant of the given top level terms.
 
     Example:
-        babelon prepare-ontology-for-crowdin
-        --oak-adapter simpleobo:hp-base.obo
-        --top-level-term HP:0000001 -o hp-translation.xliff
-    """  # noqa: DAR101
+
+        \b
+        babelon prepare-ontology-for-crowdin --oak-adapter simpleobo:hp-base.obo \\
+            --top-level-term HP:0000001 -o hp-translation.xliff
+    """  # noqa: DAR101, D301, D412
     adapter = get_adapter(oak_adapter)
     translation_units = list()
 
@@ -387,8 +403,10 @@ def example(input):
     """Generate an example babelon file for the user.
 
     Example:
+
+        \b
         babelon example my-example.babelon.tsv
-    """  # noqa: DAR101
+    """  # noqa: DAR101, D301, D412
     data = [
         {
             "source_language": "en",

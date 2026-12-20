@@ -406,11 +406,30 @@ def translate_profile(
     model="gpt-4",
     checkpoint_path: Optional[str] = None,
 ):
-    """Iterate through DataFrame rows and translate values.
+    """Translate the untranslated rows of a Babelon table.
+
+    Rows that already have a ``translation_value`` are skipped unless
+    ``update_existing`` is true. Translated rows get ``translation_status``
+    CANDIDATE, ``translator_expertise`` ALGORITHM, and the translator, model
+    name and date of the run.
 
     If ``checkpoint_path`` is provided, the (partial) DataFrame is written to that
-    path after every translated row. This makes long-running batches resilient:
-    if the run is interrupted, completed rows are already on disk.
+    path after every batch. This makes long-running runs resilient: if the run is
+    interrupted, completed rows are already on disk.
+
+    Args:
+        babelon_df (pd.DataFrame): The Babelon table.
+        language_code (str): Fallback target language for rows without a
+            ``translation_language``.
+        update_existing (bool): Also translate rows that already have a translation.
+        model (str): The backend, see :func:`get_translator_model`.
+        checkpoint_path (str): Optional path to write intermediate results to.
+
+    Returns:
+        pd.DataFrame: A copy of the table with translations filled in.
+
+    Raises:
+        Exception: Any error from the backend, after the checkpoint is written.
     """
     from datetime import datetime
 
@@ -491,7 +510,27 @@ def prepare_translation_for_ontology(
     include_not_translated: bool = False,
     update_translation_status: bool = True,
 ):
-    """Prepare a babelon translation table for an ontology."""
+    """Prepare a babelon translation table for an ontology.
+
+    Updates the source values of an existing table from the ontology, moves
+    translations whose source value changed back to CANDIDATE, and adds
+    NOT_TRANSLATED rows for values that have no translation yet.
+
+    Args:
+        ontology: An OAK adapter for the ontology, see ``oaklib.get_adapter``.
+        language_code (str): The target language of new rows.
+        df_babelon (pd.DataFrame): An existing Babelon table, or None to start a new one.
+        terms (List[str]): The terms to consider, or None for all entities of the ontology.
+        fields (List[str]): The properties to translate, for example ``rdfs:label``.
+        include_not_translated (bool): Keep NOT_TRANSLATED rows, including new ones,
+            in the returned profile.
+        update_translation_status (bool): Set translations whose source value
+            changed to CANDIDATE.
+
+    Returns:
+        Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]: The updated profile, the
+        rows whose source value changed, and the rows that still need a translation.
+    """
     if df_babelon is None:
         df_augmented = _create_default_dataframe()
     else:
