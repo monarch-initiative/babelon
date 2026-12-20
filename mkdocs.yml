@@ -1,6 +1,126 @@
-site_name: "{{schema.description}}"
-theme: readthedocs
+site_name: Babelon
+site_description: >-
+  A simple standard and toolkit for managing ontology translations and language profiles.
+site_author: The Babelon contributors
+site_url: https://monarch-initiative.github.io/babelon/
+repo_url: https://github.com/monarch-initiative/babelon
+repo_name: monarch-initiative/babelon
+edit_uri: edit/main/src/docs/
+copyright: Babelon is released under the MIT license.
+
+# The site is built from docs/, which `make gendoc` assembles from the
+# hand-written pages in src/docs/ and the LinkML-generated schema pages.
+docs_dir: docs
+
+theme:
+  name: material
+  icon:
+    logo: material/translate
+    repo: fontawesome/brands/github
+  favicon: images/favicon.svg
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - content.code.copy
+    - content.tabs.link
+    - content.action.edit
+    - navigation.footer
+    - navigation.indexes
+    - navigation.sections
+    - navigation.top
+    - navigation.tracking
+    - search.highlight
+    - search.suggest
+    - toc.follow
+
+extra_css:
+  - stylesheets/extra.css
+
+hooks:
+  - src/doc-hooks/mkdocs_hooks.py
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: google
+            docstring_options:
+              warn_unknown_params: false
+              warn_missing_types: false
+            show_root_heading: true
+            show_source: false
+            show_signature_annotations: true
+            separate_signature: true
+            heading_level: 3
+            members_order: source
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - mkdocs-click
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+
 nav:
-  - Home: home.md
-  - Index: index.md
-  - Credits: credits.md
+  - Home: index.md
+  - Getting started: getting-started.md
+  - The Babelon format:
+      - format/index.md
+      - Serialisations: format/serialisations.md
+      - Schema reference: schema/index.md
+  - How-to guides:
+      - howto/index.md
+      - Prepare a translation table: howto/prepare-translation.md
+      - Translate with an LLM or DeepL: howto/translate.md
+      - Merge translation tables: howto/merge.md
+      - Add translations to an ontology: howto/add-to-ontology.md
+      - Use Babelon in an ODK repository: howto/odk.md
+      - Exchange translations as XLIFF: howto/xliff.md
+  - Reference:
+      - Command line: reference/cli.md
+      - Python API: reference/python-api.md
+  - About:
+      - Contributing: about/contributing.md
+      - Credits and citation: about/credits.md
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/monarch-initiative/babelon
+    - icon: fontawesome/brands/python
+      link: https://pypi.org/project/babelon/
