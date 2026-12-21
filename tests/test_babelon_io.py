@@ -10,7 +10,6 @@ import unittest
 
 import pandas as pd
 from rdflib import Literal, URIRef
-from rdflib import Literal
 
 from babelon.babelon_io import (
     _get_writer_function,
