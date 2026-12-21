@@ -381,33 +381,37 @@ class TestTopLevelCli(unittest.TestCase):
         """Set up a runner."""
         self.runner = CliRunner()
 
-    def test_verbosity_flags_do_not_reduce_verbosity(self):
-        """KNOWN BUG: -vv is less verbose than -v, and -vvv lands between them.
-
-        The group callback maps ``verbose > 2`` to INFO, ``== 2`` to WARNING and
-        ``== 1`` to DEBUG, so adding a second ``-v`` makes the tool quieter.
-        Remove this expectation once the mapping is monotonic.
-        """
+    def _levels_after(self, flags, logger_names=("",)):
+        """Invoke the CLI with each flag set and return the resulting logger levels."""
         import logging
 
-        original = logging.getLogger().getEffectiveLevel()
+        loggers = [logging.getLogger(name) for name in logger_names]
+        original = [logger.level for logger in loggers]
         try:
             levels = []
-            for flag in ("-v", "-vv", "-vvv"):
-                self.runner.invoke(babelon, [flag, "example"])
-                levels.append(logging.getLogger().getEffectiveLevel())
+            for args in flags:
+                self.runner.invoke(babelon, [*args, "example"])
+                levels.append(tuple(logger.level for logger in loggers))
         finally:
-            logging.getLogger().setLevel(original)
+            for logger, level in zip(loggers, original):
+                logger.setLevel(level)
+        return levels
 
+    def test_verbosity_flags_do_not_reduce_verbosity(self):
+        """More -v never raises the log level."""
+        levels = [level for (level,) in self._levels_after([[], ["-v"], ["-vv"], ["-vvv"]])]
         self.assertEqual(
             sorted(levels, reverse=True),
             levels,
             f"more -v should never raise the log level, got {levels}",
         )
 
-    test_verbosity_flags_do_not_reduce_verbosity = unittest.expectedFailure(
-        test_verbosity_flags_do_not_reduce_verbosity
-    )
+    def test_verbosity_flags_map_to_levels(self):
+        """No flag is WARNING, -v is INFO, -vv is DEBUG and -q is ERROR."""
+        import logging
+
+        levels = [level for (level,) in self._levels_after([[], ["-v"], ["-vv"], ["-q"]])]
+        self.assertEqual([logging.WARNING, logging.INFO, logging.DEBUG, logging.ERROR], levels)
 
     def test_help_lists_every_subcommand(self):
         """All registered subcommands are discoverable from --help."""

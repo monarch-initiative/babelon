@@ -66,22 +66,21 @@ output_directory_option = click.option(
 
 
 @click.group()
-@click.option("-v", "--verbose", count=True, help="Increase logging output.")
+@click.option(
+    "-v", "--verbose", count=True, help="Increase logging output (-v for INFO, -vv for DEBUG)."
+)
 @click.option("-q", "--quiet", type=bool, is_flag=True, default=False, help="Only log errors.")
-def babelon(verbose=1, quiet=False) -> None:
+def babelon(verbose=0, quiet=False) -> None:
     """Babelon: manage ontology translations and language profiles."""  # noqa: DAR101
     logging.basicConfig(format="%(message)s")
-    if verbose > 2:
-        info_log.setLevel(level=logging.INFO)
-    elif verbose == 2:
-        info_log.setLevel(level=logging.WARNING)
-    elif verbose == 1:
-        info_log.setLevel(level=logging.DEBUG)
-    else:
-        info_log.setLevel(level=logging.WARNING)
-
     if quiet:
         info_log.setLevel(level=logging.ERROR)
+    elif verbose >= 2:
+        info_log.setLevel(level=logging.DEBUG)
+    elif verbose == 1:
+        info_log.setLevel(level=logging.INFO)
+    else:
+        info_log.setLevel(level=logging.WARNING)
 
 
 # Input and metadata would be files (file paths). Check if exists.
