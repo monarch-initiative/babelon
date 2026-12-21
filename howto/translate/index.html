@@ -1257,26 +1257,22 @@ release. Install from GitHub to use them, see <a href="../../getting-started/#in
 </table>
 <p>Which rows are translated:</p>
 <ul>
-<li>Each row is translated into the language in its <code>translation_language</code> column.</li>
+<li>Each row is translated into the language in its <code>translation_language</code> column. Rows with an
+  empty <code>translation_language</code> are translated into <code>--language-code</code>, which is then written to
+  the row.</li>
 <li>Rows that already have a <code>translation_value</code> are skipped, unless you pass
   <code>--update-existing true</code>.</li>
 <li>Rows without a <code>source_value</code> are skipped with a warning.</li>
 </ul>
-<div class="admonition warning">
-<p class="admonition-title">Fill <code>translation_language</code> on every row</p>
-<p><code>--language-code</code> is meant as the fallback for rows with an empty <code>translation_language</code>,
-but in the current version such rows are sent to the backend with the language <code>nan</code>
-instead. Tables made by <code>prepare-translation</code> always have the column filled.</p>
-</div>
-<p>A value the backend returns no translation for stays empty, although the row is still marked
-<code>CANDIDATE</code>, and the next run picks it up again.</p>
+<p>A row the backend returns no translation for is left as it was, for example <code>NOT_TRANSLATED</code>,
+with a warning, and the next run picks it up again.</p>
 <h2 id="long-runs">Long runs<a class="headerlink" href="#long-runs" title="Permanent link">&para;</a></h2>
 <p>When <code>-o</code> is a file, <code>translate</code> writes the table to it after every batch. If the run stops,
 for example because of a rate limit or a lost connection, the rows done so far are already on
 disk. Run the command again on that output file: rows that have a translation are skipped, so
 it continues where it stopped.</p>
 <p>The Claude and DeepL backends retry rate-limit and connection errors with exponential backoff
-before they give up. The OpenAI backend writes an empty translation for a value that fails.</p>
+before they give up. The OpenAI backend does not retry: a value that fails is left untranslated.</p>
 <h2 id="review-the-results">Review the results<a class="headerlink" href="#review-the-results" title="Permanent link">&para;</a></h2>
 <p>Machine translations are candidates. To bring them into a profile, merge them with the
 reviewed table, newer values first, see <a href="../merge/">Merge translation tables</a>:</p>

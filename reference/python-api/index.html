@@ -2231,7 +2231,9 @@ changed to CANDIDATE.</p>
 <p>Rows that already have a <code>translation_value</code> are skipped unless
 <code>update_existing</code> is true. Translated rows get <code>translation_status</code>
 CANDIDATE, <code>translator_expertise</code> ALGORITHM, and the translator, model
-name and date of the run.</p>
+name and date of the run. Rows without a <code>translation_language</code> are
+translated into <code>language_code</code>, which is then written to the row. Rows the
+backend returns no translation for are left unchanged and logged as a warning.</p>
 <p>If <code>checkpoint_path</code> is provided, the (partial) DataFrame is written to that
 path after every batch. This makes long-running runs resilient: if the run is
 interrupted, completed rows are already on disk.</p>
