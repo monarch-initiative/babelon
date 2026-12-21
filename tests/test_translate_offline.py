@@ -127,6 +127,8 @@ class TestStringHelpers(unittest.TestCase):
         self.assertEqual("nl", _get_translation_language("nl", "de"))
         self.assertEqual("de", _get_translation_language("", "de"))
         self.assertEqual("de", _get_translation_language(None, "de"))
+        self.assertEqual("de", _get_translation_language("nan", "de"))
+        self.assertEqual("de", _get_translation_language(float("nan"), "de"))
 
 
 class TestGetTranslatorModel(unittest.TestCase):
@@ -647,21 +649,16 @@ class TestOpenAITranslator(unittest.TestCase):
             OpenAITranslator().translate("fever", "de")
 
 
-class TestKnownProfileIssues(unittest.TestCase):
-    """Tests documenting defects in the profile translation loop."""
+class TestProfileLanguageAndFailures(unittest.TestCase):
+    """Tests for the language fallback and failed rows in the profile translation loop."""
 
-    @unittest.expectedFailure
+    def _run(self, df, translator, **kwargs):
+        """Run translate_profile with a patched backend."""
+        with mock.patch("babelon.translate.get_translator_model", return_value=translator):
+            return translate_profile(babelon_df=df, **kwargs)
+
     def test_missing_translation_language_falls_back_to_the_default(self):
-        """KNOWN BUG: a missing translation_language is used as the literal language 'nan'.
-
-        ``translate_profile`` calls ``astype(str)`` on the whole frame, which
-        turns a missing value into the string ``"nan"``. That string is truthy,
-        so ``_get_translation_language`` returns it instead of falling back to
-        the run-wide ``language_code``, and the batch is requested in a language
-        called "nan". Note ``_is_legal_string`` already guards against exactly
-        this string elsewhere in the module. Remove this expectation once the
-        fallback handles it.
-        """
+        """A row without translation_language is translated into language_code."""
         df = pd.DataFrame(
             [
                 {
@@ -676,10 +673,109 @@ class TestKnownProfileIssues(unittest.TestCase):
             ]
         )
         translator = _RecordingTranslator()
-        with mock.patch("babelon.translate.get_translator_model", return_value=translator):
-            translate_profile(babelon_df=df, language_code="de")
+        out = self._run(df, translator, language_code="de")
 
         self.assertEqual(["de"], [lang for _, lang in translator.batch_calls])
+        self.assertEqual("de", out.at[0, "translation_language"])
+        self.assertEqual("Fever|de", out.at[0, "translation_value"])
+
+    def test_missing_translation_language_read_from_tsv_falls_back(self):
+        """An empty translation_language cell in a TSV (read as NaN) uses language_code.
+
+        Empty cells of a row whose translation fails stay empty and are not written as "nan".
+        """
+        path = str(test_out_dir / "missing_language.babelon.tsv")
+        with open(path, "w") as f:
+            f.write(
+                "source_language\tsource_value\tsubject_id\tpredicate_id\t"
+                "translation_language\ttranslation_value\ttranslation_status\n"
+                "en\tFever\tHP:0001945\trdfs:label\t\t\tNOT_TRANSLATED\n"
+                "en\tStroke\tHP:0001297\trdfs:label\t\t\tNOT_TRANSLATED\n"
+            )
+        df = pd.read_csv(path, sep="\t")
+        translator = _RecordingTranslator(fixed={"Stroke": ""})
+        with self.assertLogs(level="WARNING"):
+            out = self._run(df, translator, language_code="nl")
+
+        self.assertEqual([(["Fever", "Stroke"], "nl")], translator.batch_calls)
+        self.assertEqual("nl", out.at[0, "translation_language"])
+        self.assertEqual("Fever|nl", out.at[0, "translation_value"])
+        self.assertEqual("", out.at[1, "translation_language"])
+        self.assertEqual("", out.at[1, "translation_value"])
+        self.assertEqual("NOT_TRANSLATED", out.at[1, "translation_status"])
+
+    def test_none_translation_value_is_translated(self):
+        """A translation_value of None is missing, not an existing translation "None"."""
+        df = pd.DataFrame(
+            [
+                {
+                    "source_language": "en",
+                    "source_value": "Fever",
+                    "subject_id": "HP:0001945",
+                    "predicate_id": "rdfs:label",
+                    "translation_language": "de",
+                    "translation_value": None,
+                    "translation_status": "NOT_TRANSLATED",
+                }
+            ]
+        )
+        translator = _RecordingTranslator()
+        out = self._run(df, translator, language_code="de")
+
+        self.assertEqual([(["Fever"], "de")], translator.batch_calls)
+        self.assertEqual("Fever|de", out.at[0, "translation_value"])
+
+    def test_missing_source_value_is_skipped(self):
+        """A row with an empty or missing source_value is never sent as "nan"."""
+        df = pd.DataFrame(
+            [
+                {
+                    "source_language": "en",
+                    "source_value": source_value,
+                    "subject_id": f"HP:{i:07d}",
+                    "predicate_id": "rdfs:label",
+                    "translation_language": "de",
+                    "translation_value": "",
+                    "translation_status": "NOT_TRANSLATED",
+                }
+                for i, source_value in enumerate([None, float("nan"), "", "Fever"])
+            ]
+        )
+        translator = _RecordingTranslator(batch_size=10)
+        with self.assertLogs(level="WARNING") as logs:
+            out = self._run(df, translator, language_code="de")
+
+        self.assertEqual([(["Fever"], "de")], translator.batch_calls)
+        for index in range(3):
+            self.assertEqual("NOT_TRANSLATED", out.at[index, "translation_status"])
+        self.assertEqual(3, sum("No source_value" in message for message in logs.output))
+
+    def test_failed_translation_leaves_the_row_untouched(self):
+        """A row the backend returns nothing for is not marked as a CANDIDATE translation."""
+        df = pd.DataFrame(
+            [
+                {
+                    "source_language": "en",
+                    "source_value": source_value,
+                    "subject_id": f"HP:{i:07d}",
+                    "predicate_id": "rdfs:label",
+                    "translation_language": "de",
+                    "translation_value": "",
+                    "translation_status": "NOT_TRANSLATED",
+                }
+                for i, source_value in enumerate(["Fever", "Stroke"])
+            ]
+        )
+        translator = _RecordingTranslator(batch_size=2, fixed={"Stroke": ""})
+        with self.assertLogs(level="WARNING") as logs:
+            out = self._run(df, translator, language_code="de")
+
+        self.assertEqual("CANDIDATE", out.at[0, "translation_status"])
+        self.assertEqual("NOT_TRANSLATED", out.at[1, "translation_status"])
+        self.assertEqual("", out.at[1, "translation_value"])
+        self.assertNotEqual("ALGORITHM", out.at[1, "translator_expertise"])
+        self.assertNotEqual("test:recording", out.at[1, "translator"])
+        self.assertTrue(any("Stroke" in message for message in logs.output))
 
 
 if __name__ == "__main__":

@@ -358,7 +358,7 @@ class AnthropicTranslator(Translator):
 
 
 def _get_translation_language(translation_language_df, default_language="en"):
-    if translation_language_df:
+    if _is_legal_string(translation_language_df):
         return translation_language_df
     else:
         return default_language
@@ -411,7 +411,9 @@ def translate_profile(
     Rows that already have a ``translation_value`` are skipped unless
     ``update_existing`` is true. Translated rows get ``translation_status``
     CANDIDATE, ``translator_expertise`` ALGORITHM, and the translator, model
-    name and date of the run.
+    name and date of the run. Rows without a ``translation_language`` are
+    translated into ``language_code``, which is then written to the row. Rows the
+    backend returns no translation for are left unchanged and logged as a warning.
 
     If ``checkpoint_path`` is provided, the (partial) DataFrame is written to that
     path after every batch. This makes long-running runs resilient: if the run is
@@ -440,14 +442,22 @@ def translate_profile(
 
     # Format the date as YYYY-MM-DD
     formatted_date = today.strftime("%Y-%m-%d")
-    translated_df = babelon_df.copy()
-    translated_df = translated_df.astype(str)
+    # Missing cells (NaN from an empty TSV cell, None from Python) become "" in every
+    # column, so they are neither sent to the backend nor written back as "nan" or "None".
+    translated_df = babelon_df.fillna("").astype(str)
 
     def _checkpoint():
         if checkpoint_path:
             translated_df.to_csv(checkpoint_path, sep="\t", index=False)
 
-    def _record(index, translated_value):
+    def _record(index, source_value, translation_language, translated_value):
+        if not _is_legal_string(translated_value):
+            logging.warning(
+                f"No translation into {translation_language} for '{source_value}' "
+                f"at index {index}, leaving the row unchanged."
+            )
+            return
+        translated_df.at[index, "translation_language"] = translation_language
         translated_df.at[index, "translation_value"] = translated_value
         translated_df.at[index, "translator"] = translator.translator_id()
         translated_df.at[index, "translator_expertise"] = "ALGORITHM"
@@ -478,8 +488,8 @@ def translate_profile(
                 translated_values = translator.translate_batch(
                     [source_value for _, source_value in batch], translation_language
                 )
-                for (index, _), translated_value in zip(batch, translated_values):
-                    _record(index, translated_value)
+                for (index, source_value), translated_value in zip(batch, translated_values):
+                    _record(index, source_value, translation_language, translated_value)
                 _checkpoint()
     except Exception:
         # Persist whatever was translated so far before re-raising.

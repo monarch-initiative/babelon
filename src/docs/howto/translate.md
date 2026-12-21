@@ -50,19 +50,15 @@ For each row it translates, `translate` sets:
 
 Which rows are translated:
 
-- Each row is translated into the language in its `translation_language` column.
+- Each row is translated into the language in its `translation_language` column. Rows with an
+  empty `translation_language` are translated into `--language-code`, which is then written to
+  the row.
 - Rows that already have a `translation_value` are skipped, unless you pass
   `--update-existing true`.
 - Rows without a `source_value` are skipped with a warning.
 
-!!! warning "Fill `translation_language` on every row"
-
-    `--language-code` is meant as the fallback for rows with an empty `translation_language`,
-    but in the current version such rows are sent to the backend with the language `nan`
-    instead. Tables made by `prepare-translation` always have the column filled.
-
-A value the backend returns no translation for stays empty, although the row is still marked
-`CANDIDATE`, and the next run picks it up again.
+A row the backend returns no translation for is left as it was, for example `NOT_TRANSLATED`,
+with a warning, and the next run picks it up again.
 
 ## Long runs
 
@@ -72,7 +68,7 @@ disk. Run the command again on that output file: rows that have a translation ar
 it continues where it stopped.
 
 The Claude and DeepL backends retry rate-limit and connection errors with exponential backoff
-before they give up. The OpenAI backend writes an empty translation for a value that fails.
+before they give up. The OpenAI backend does not retry: a value that fails is left untranslated.
 
 ## Review the results
 
