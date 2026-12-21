@@ -13,6 +13,8 @@ import deepl
 import llm
 import pandas as pd
 
+logger = logging.getLogger(__name__)
+
 # DeepL rate-limit / transient-error retry config.
 # The DeepL Free tier in particular throttles aggressively; without retries
 # any batch larger than a few dozen rows tends to fail mid-run.
@@ -121,14 +123,12 @@ If no translation can be found for whatever reason, including that the translati
 language is the same as the language of the text to translate, return an empty string.
 Give no comments, no explanations. Just the translation or an empty string."""
 
-        logging.getLogger().setLevel(logging.CRITICAL)
-
         try:
             response = self.model.prompt(prompt)
             translated_value = response.text()
             return translated_value
         except Exception as e:
-            logging.getLogger().warning(f"An error occurred: {e}")
+            logger.warning(f"An error occurred: {e}")
             return ""
 
 
@@ -344,7 +344,7 @@ class AnthropicTranslator(Translator):
         try:
             entries = json.loads(text)["translations"]
         except (json.JSONDecodeError, KeyError, TypeError) as e:
-            logging.warning(f"Could not read translation response: {e}")
+            logger.warning(f"Could not read translation response: {e}")
             return [""] * expected
         by_index = {
             entry["n"]: entry["translation"]
@@ -353,7 +353,7 @@ class AnthropicTranslator(Translator):
         }
         missing = expected - sum(1 for i in range(expected) if by_index.get(i))
         if missing:
-            logging.warning(f"{missing} of {expected} terms came back without a translation.")
+            logger.warning(f"{missing} of {expected} terms came back without a translation.")
         return [by_index.get(i, "") or "" for i in range(expected)]
 
 
@@ -472,11 +472,11 @@ def translate_profile(
         translation_language = _get_translation_language(row["translation_language"], language_code)
         source_value = row["source_value"]
         if not source_value:
-            logging.warning(f"No source_value at index {index}, row: {row}")
+            logger.warning(f"No source_value at index {index}, row: {row}")
             continue
         existing_translation_value = row.get("translation_value", None)
         if not update_existing and _is_legal_string(existing_translation_value):
-            logging.warning(f"Existing translation {existing_translation_value}, skipping..")
+            logger.warning(f"Existing translation {existing_translation_value}, skipping..")
             continue
         pending.setdefault(translation_language, []).append((index, source_value))
 
@@ -577,14 +577,14 @@ def prepare_translation_for_ontology(
             if predicate_id in term_metadata:
                 output_not_translated_data.append(row.to_dict())
             else:
-                logging.warning(
+                logger.warning(
                     f"{predicate_id} value for {subject_id} is marked as NOT_TRANSLATED,"
                     f"but does not exist at all in the ontology. Omitting row."
                 )
         if predicate_id in term_metadata:
             ontology_value = term_metadata[predicate_id][0]
             if len(term_metadata[predicate_id]) > 1:
-                logging.warning(
+                logger.warning(
                     f"{predicate_id} value for {subject_id} is ambiguous,"
                     f"picking first one ({term_metadata[predicate_id]})."
                 )
@@ -599,7 +599,7 @@ def prepare_translation_for_ontology(
                 )
                 if update_translation_status:
                     df_augmented.at[index, "translation_status"] = new_translation_status
-                logging.warning(
+                logger.warning(
                     f"{predicate_id} value for {subject_id} is {source_value} in the translation table, "
                     f"but {ontology_value} in the ontology."
                 )
@@ -609,7 +609,7 @@ def prepare_translation_for_ontology(
                 # so that the translation profiles are consistent
                 df_augmented.at[index, "source_value"] = ontology_value
         else:
-            logging.warning(
+            logger.warning(
                 f"{predicate_id} value for {subject_id} does not exist in ontology. "
                 f"Keeping value in the translation profile: {source_value}"
             )
@@ -624,7 +624,7 @@ def prepare_translation_for_ontology(
                 if field in processed[term]:
                     continue
             if field not in term_metadata:
-                logging.info(f"{field} does not exist for {term}.")
+                logger.info(f"{field} does not exist for {term}.")
                 continue
             for source_value in term_metadata[field]:
                 subject_id = term
