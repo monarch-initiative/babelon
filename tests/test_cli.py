@@ -35,6 +35,28 @@ SMALL_XLIFF = """<?xml version="1.0" encoding="utf-8"?>
 </xliff>
 """
 
+XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+
+# Ids longer (MONDO) and shorter (EX) than the 10 characters of an HP id.
+NON_HP_OBO = """format-version: 1.2
+ontology: test
+
+[Term]
+id: MONDO:0000001
+name: disease
+
+[Term]
+id: MONDO:0005015
+name: diabetes mellitus
+def: "A metabolic disease." []
+is_a: MONDO:0000001
+
+[Term]
+id: EX:1
+name: example disease
+is_a: MONDO:0000001
+"""
+
 
 class _StubTranslator(Translator):
     """A backend that translates without leaving the process."""
@@ -372,6 +394,50 @@ class TestPrepareOntologyForCrowdinCommand(CliTestCase):
         unit_ids = [unit.get("id") for unit in root.findall("./file/body/trans-unit")]
         self.assertIn("HP_0001945_label", unit_ids)
         self.assertIn("HP_0001945_definition", unit_ids)
+
+    def test_round_trip_through_parse_keeps_non_hp_ids(self):
+        """Ids of any length written for Crowdin come back unchanged from `babelon parse`."""
+        from xml.etree.ElementTree import SubElement, fromstring, tostring
+
+        ontology_path = self.out("non-hp.obo")
+        with open(ontology_path, "w") as handle:
+            handle.write(NON_HP_OBO)
+
+        xliff_path = self.out("crowdin.xliff")
+        self.invoke(
+            [
+                "prepare-ontology-for-crowdin",
+                "--oak-adapter",
+                f"pronto:{ontology_path}",
+                "--top-level-term",
+                "MONDO:0000001",
+                "-o",
+                xliff_path,
+            ]
+        )
+
+        # Stand in for Crowdin: give every unit a translated target.
+        with open(xliff_path) as handle:
+            root = fromstring(handle.read())
+        for unit in root.findall("./file/body/trans-unit"):
+            target = SubElement(unit, "target", {XML_LANG: "nl", "state": "translated"})
+            target.text = f"nl {unit.findtext('source')}"
+        with open(xliff_path, "wb") as handle:
+            handle.write(tostring(root, "utf-8"))
+
+        out_path = self.out("parsed.babelon.tsv")
+        self.invoke(["parse", xliff_path, "-o", out_path])
+
+        df = pd.read_csv(out_path, sep="\t")
+        self.assertEqual(
+            {
+                ("MONDO:0000001", "rdfs:label"),
+                ("MONDO:0005015", "rdfs:label"),
+                ("MONDO:0005015", "IAO:0000115"),
+                ("EX:1", "rdfs:label"),
+            },
+            set(zip(df["subject_id"], df["predicate_id"])),
+        )
 
 
 class TestTopLevelCli(unittest.TestCase):

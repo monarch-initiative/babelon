@@ -73,12 +73,9 @@ def xliff_to_babelon(doc: Dict) -> Tuple[pd.DataFrame, pd.DataFrame]:
         source_language = trans_unit["source"]["@xml:lang"]
         translation_language = trans_unit["target"]["@xml:lang"]
         translation_status = _get_translation_status(trans_unit["target"]["@state"])
-        # get subject_id and format
-        split_string_id_column = trans_unit["@id"]
-        get_subject_id = split_string_id_column[0:10]
-        subject_id = get_subject_id.replace("_", ":")
-        # get predicate_id and format
-        get_predicate_id = split_string_id_column[11:21]
+        # The unit id is "<CURIE with ':' as '_'>_<element>", see generate_translation_units.
+        id_normalised, get_predicate_id = trans_unit["@id"].rsplit("_", 1)
+        subject_id = id_normalised.replace("_", ":", 1)
         if get_predicate_id == "label":
             predicate_id = get_predicate_id.replace("label", "rdfs:label")
         elif get_predicate_id == "definition":

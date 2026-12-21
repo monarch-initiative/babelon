@@ -164,22 +164,32 @@ class TestXliffToBabelon(unittest.TestCase):
         self.assertEqual(list(df_babelon.columns), list(filtered.columns))
         self.assertEqual("Koorts", filtered.iloc[0]["translation_value"])
 
-    @unittest.expectedFailure
     def test_identifiers_longer_than_hp_curies_are_parsed(self):
-        """KNOWN BUG: subject/predicate are sliced at fixed offsets [0:10] and [11:21].
-
-        That only works for 10-character CURIEs such as ``HP_0001945``. A MONDO
-        id is truncated to ``MONDO:0005`` and its predicate becomes the garbage
-        string ``15_label``. The unit id is built as ``f"{id}_{element}"`` in
-        ``generate_translation_units``, so the parse should be an ``rsplit``.
-        Remove this expectation once the slicing is replaced.
-        """
+        """A CURIE longer than ``HP_0001945`` is read in full, with its predicate."""
         df_babelon, _ = xliff_to_babelon(
-            _doc([_unit("MONDO_0005015_label", "Diabetes", "Suikerziekte")])
+            _doc(
+                [
+                    _unit("MONDO_0005015_label", "Diabetes", "Suikerziekte"),
+                    _unit("MONDO_0005015_definition", "A disease", "Een ziekte"),
+                ]
+            )
         )
+        self.assertEqual(["MONDO:0005015", "MONDO:0005015"], list(df_babelon["subject_id"]))
+        self.assertEqual(["rdfs:label", "IAO:0000115"], list(df_babelon["predicate_id"]))
+
+    def test_identifiers_shorter_than_hp_curies_are_parsed(self):
+        """A CURIE shorter than ``HP_0001945`` does not swallow part of the element name."""
+        df_babelon, _ = xliff_to_babelon(_doc([_unit("EX_1_label", "Thing", "Ding")]))
         row = df_babelon.iloc[0]
-        self.assertEqual("MONDO:0005015", row["subject_id"])
+        self.assertEqual("EX:1", row["subject_id"])
         self.assertEqual("rdfs:label", row["predicate_id"])
+
+    def test_long_identifier_synonyms_keep_the_full_subject(self):
+        """Synonym rows of a long CURIE have the full subject id."""
+        _df_babelon, df_synonyms = xliff_to_babelon(
+            _doc([_unit("MONDO_0005015_synonyms", "#diabetes", "#suikerziekte")])
+        )
+        self.assertEqual("MONDO:0005015", df_synonyms.iloc[1]["subject_id"])
 
 
 class TestLoadXliff(unittest.TestCase):
