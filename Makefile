@@ -5,7 +5,7 @@ SCHEMA_NAMES = $(patsubst $(SCHEMA_DIR)/%.yaml, %, $(SOURCE_FILES))
 
 SCHEMA_NAME = babelon
 SCHEMA_SRC = $(SCHEMA_DIR)/$(SCHEMA_NAME).yaml
-TGTS = graphql jsonschema docs shex owl csv graphql python
+TGTS = graphql jsonschema shex owl csv graphql python
 
 #GEN_OPTS = --no-mergeimports
 GEN_OPTS = 
@@ -31,27 +31,13 @@ install:
 
 tdir-%:
 	mkdir -p target/$*
-docs:
-	mkdir $@
 
 stage: $(patsubst %,stage-%,$(TGTS))
 stage-%: gen-%
 	cp -pr target/$* .
 
 
-###  -- MARKDOWN DOCS --
-# Generate documentation ready for mkdocs
-# TODO: modularize imports
-gen-docs: target/docs/index.md copy-src-docs
-.PHONY: gen-docs
-copy-src-docs:
-	cp $(SRC_DIR)/docs/*md target/docs/
-target/docs/%.md: $(SCHEMA_SRC) tdir-docs
-	gen-markdown $(GEN_OPTS) --dir target/docs $<
-stage-docs: gen-docs
-	cp -pr target/docs .
-
-###  -- MARKDOWN DOCS --
+###  -- PYTHON --
 # TODO: modularize imports
 gen-python: $(patsubst %, target/python/%.py, $(SCHEMA_NAMES))
 .PHONY: gen-python
@@ -102,12 +88,32 @@ gen-linkml: target/linkml/$(SCHEMA_NAME).yaml
 target/linkml/%.yaml: $(SCHEMA_DIR)/%.yaml tdir-limkml
 	cp $< > $@
 
-# test docs locally.
-docserve:
-	mkdocs serve
+###  -- DOCUMENTATION WEBSITE --
+# The site is built by mkdocs from docs/, which is assembled here from the
+# hand-written pages in src/docs/ and the LinkML-generated schema reference.
+# docs/ is a build directory: edit src/docs/ instead.
+DOCDIR = docs
+MKDOCS = poetry run mkdocs
 
-gh-deploy:
-	mkdocs gh-deploy
+gendoc:
+	rm -rf $(DOCDIR)
+	mkdir -p $(DOCDIR)
+	cp -rf $(SRC_DIR)/docs/* $(DOCDIR)
+	poetry run gen-doc -d $(DOCDIR)/schema $(SCHEMA_SRC)
+.PHONY: gendoc
+
+docs-build: gendoc
+	$(MKDOCS) build --strict
+.PHONY: docs-build
+
+# Test the documentation locally on http://127.0.0.1:8000/babelon/
+docserve: gendoc
+	$(MKDOCS) serve
+.PHONY: docserve
+
+deploy-doc: gendoc
+	$(MKDOCS) gh-deploy --force --strict
+.PHONY: deploy-doc
 
 translations: $(HP_TRANSLATIONS)
 

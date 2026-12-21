@@ -44,8 +44,9 @@ venv.bak/
 # Rope project settings
 .ropeproject
 
-# mkdocs documentation
+# mkdocs documentation: docs/ is assembled from src/docs by `make gendoc`
 /site
+/docs/
 
 # mypy
 .mypy_cache/
@@ -77,8 +78,6 @@ MANIFEST
 # Pyre type checker
 .pyre/
 
-docs/*md
-docs/types/
 */my_schema.*
 .DS_Store
 .idea

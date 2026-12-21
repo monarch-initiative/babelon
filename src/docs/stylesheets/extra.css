@@ -1,0 +1,20 @@
+/* Babelon documentation styles, on top of the Material theme. */
+
+/* Identifiers in tables stay on one line; wide tables scroll instead. */
+.md-typeset table:not([class]) code {
+  white-space: nowrap;
+}
+
+/* TSV examples are long lines: keep them on one line and let the block scroll. */
+.md-typeset .language-tsv code {
+  white-space: pre;
+}
+
+/* A little more air on the landing page cards. */
+.md-typeset .grid.cards > ul > li {
+  padding: 1rem 1.2rem;
+}
+
+.md-typeset .grid.cards .twemoji {
+  color: var(--md-accent-fg-color);
+}

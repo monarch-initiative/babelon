@@ -21,14 +21,17 @@ from babelon.utils import BabelonDataFrame, _get_file_extension, parse_babelon, 
 
 
 def parse_file(input_path: str, output_path: TextIO) -> None:
-    """Parse a Babelon metadata file and write to a table.
+    """Parse a file in another format, currently XLIFF, into a Babelon TSV file.
+
+    Synonyms are written to a ROBOT template next to the output, named by replacing
+    ``.babelon.`` in the output file name with ``.synonyms.``.
 
     Args:
-        input_path (str): The path to the input file in one of the legal formats, eg obographs, aligmentapi-xml
-        output_path (TextIO): The path to the output file.
+        input_path (str): The path to the input file.
+        output_path (TextIO): The output stream.
 
     Raises:
-        ValueError: [description]
+        ValueError: If the file type is not supported.
     """
     file_extension = input_path.split(".")[-1]
     if file_extension == "xliff":
@@ -46,12 +49,15 @@ def convert_file(
     drop_unknown_columns: bool = True,
     output_format: Optional[str] = None,
 ) -> None:
-    """Convert a file from one format to another.
+    """Convert a Babelon TSV file to another format.
 
-    :param input_path: The path to the input babelon tsv file
-    :param output: The path to the output file. If none is given, will default to using stdout.
-    :param drop_unknown_columns: If true, columns unknown to Babelon format are dropped prior to processing.
-    :param output_format: The format to which the SSSOM TSV should be converted.
+    Args:
+        input_path (str): The path to the input Babelon TSV file.
+        output (TextIO): The stream to write the result to.
+        drop_unknown_columns (bool): If true, columns unknown to the Babelon format
+            are dropped before conversion.
+        output_format (str): ``owl`` or ``json``. If not given, it is guessed from
+            the output file extension.
     """
     raise_for_bad_path(input_path)
     babelon_df: BabelonDataFrame = parse_babelon(
