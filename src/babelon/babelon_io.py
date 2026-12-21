@@ -4,7 +4,9 @@ import csv
 import json
 import logging
 import os
+import sys
 import tempfile
+from pathlib import Path
 from typing import Callable, Dict, Optional, TextIO, Tuple
 
 from jsonasobj2 import JsonObj
@@ -20,11 +22,30 @@ from babelon.parsers.xliff import xliff_path_to_babelon
 from babelon.utils import BabelonDataFrame, _get_file_extension, parse_babelon, raise_for_bad_path
 
 
+def _synonyms_path(output_path: TextIO) -> Optional[Path]:
+    """Return the path of the synonyms ROBOT template that goes next to ``output_path``.
+
+    ``x.babelon.tsv`` becomes ``x.synonyms.tsv``; any other name gets ``.synonyms``
+    before its extension (``x.tsv`` becomes ``x.synonyms.tsv``). Streams without a
+    file name, such as stdout, return None.
+    """
+    name = getattr(output_path, "name", None)
+    if not isinstance(name, str) or name.startswith("<"):
+        return None
+    path = Path(name)
+    if ".babelon." in path.name:
+        return path.with_name(path.name.replace(".babelon.", ".synonyms."))
+    return path.with_name(f"{path.stem}.synonyms{path.suffix}")
+
+
 def parse_file(input_path: str, output_path: TextIO) -> None:
     """Parse a file in another format, currently XLIFF, into a Babelon TSV file.
 
-    Synonyms are written to a ROBOT template next to the output, named by replacing
-    ``.babelon.`` in the output file name with ``.synonyms.``.
+    Synonyms are written to a ROBOT template next to the output: ``.babelon.`` in
+    the output file name is replaced by ``.synonyms.``, or, if the name has no
+    ``.babelon.``, ``.synonyms`` is inserted before the extension. When the output
+    is a stream without a file name (stdout), the synonyms are not written and a
+    warning is printed to stderr.
 
     Args:
         input_path (str): The path to the input file.
@@ -36,9 +57,20 @@ def parse_file(input_path: str, output_path: TextIO) -> None:
     file_extension = input_path.split(".")[-1]
     if file_extension == "xliff":
         df_babelon, df_synonym = xliff_path_to_babelon(input_file_path=input_path)
-        output_path_synonym = str(output_path.name).replace(".babelon.", ".synonyms.")
         df_babelon.to_csv(output_path, sep="\t", index=False)
-        df_synonym.to_csv(output_path_synonym, sep="\t", index=False)
+        output_path_synonym = _synonyms_path(output_path)
+        if output_path_synonym is not None:
+            df_synonym.to_csv(output_path_synonym, sep="\t", index=False)
+        else:
+            # The first row of the synonyms table is the ROBOT template header.
+            n_synonyms = len(df_synonym) - 1
+            if n_synonyms > 0:
+                print(
+                    f"WARNING: {n_synonyms} synonyms were not written because the output "
+                    "is not a file. Use -o/--output to write them to a .synonyms.tsv "
+                    "file next to the output.",
+                    file=sys.stderr,
+                )
     else:
         raise ValueError(f"File type: {file_extension} not supported.")
 
@@ -221,6 +253,20 @@ def to_babelon_linkml_document(bdf: BabelonDataFrame):
 
 def to_rdf_graph(bdf: BabelonDataFrame) -> Graph:
     """Convert a mapping set dataframe to an RDF graph."""
+    # The dumper only sees the converter's canonical prefixes, so a synonym such as
+    # ``oio`` (which OAK returns for oboInOwl) would not be expanded. Rewrite the
+    # CURIEs to their canonical prefix first.
+    df = bdf.df.copy()
+    for column in ("subject_id", "predicate_id"):
+        if column in df.columns:
+            df[column] = df[column].map(
+                lambda v: (
+                    bdf.converter.standardize_curie(v, passthrough=True)
+                    if isinstance(v, str)
+                    else v
+                )
+            )
+    bdf = BabelonDataFrame(df=df, converter=bdf.converter)
     doc = to_babelon_linkml_document(bdf)
     graph = rdflib_dumper.as_rdf_graph(
         element=doc,

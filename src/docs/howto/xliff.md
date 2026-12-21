@@ -104,9 +104,9 @@ This writes two files:
 | `final` | `OFFICIAL` |
 | anything else | copied as is |
 
-!!! warning "Name the output `*.babelon.tsv`"
+!!! note "Synonym file name"
 
     The synonym file name is made by replacing `.babelon.` in the output name with
-    `.synonyms.`. If the output name has no `.babelon.`, the synonyms are lost; if you write to
-    standard output, they go to a file called `<stdout>`. Always pass `-o` with a name like
-    `hp-nl.babelon.tsv`.
+    `.synonyms.`. If the output name has no `.babelon.`, `.synonyms` goes before the extension:
+    `-o hp-nl.tsv` writes `hp-nl.synonyms.tsv`. Standard output has no file name, so without
+    `-o` the synonyms are not written and `babelon parse` prints a warning with their number.
