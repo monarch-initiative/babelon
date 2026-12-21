@@ -34,9 +34,7 @@ whether they work depends on the adapter.
 !!! warning "Synonyms"
 
     The `pronto` and `simpleobo` adapters return no synonyms through this lookup. An adapter
-    for an OWL file (`--oak-adapter my.owl`) does, under the CURIE `oio:hasExactSynonym`, but
-    `babelon convert` does not know the `oio` prefix. Rename the prefix to `oboInOwl:` in the
-    `predicate_id` column before you convert such a table to OWL.
+    for an OWL file (`--oak-adapter my.owl`) does, under the CURIE `oio:hasExactSynonym`.
 
 Without `--term-list`, every entity the adapter lists is included. With an adapter for an OWL
 file that also means annotation properties and synonym types, not just classes. To translate

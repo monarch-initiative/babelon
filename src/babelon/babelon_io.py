@@ -253,6 +253,20 @@ def to_babelon_linkml_document(bdf: BabelonDataFrame):
 
 def to_rdf_graph(bdf: BabelonDataFrame) -> Graph:
     """Convert a mapping set dataframe to an RDF graph."""
+    # The dumper only sees the converter's canonical prefixes, so a synonym such as
+    # ``oio`` (which OAK returns for oboInOwl) would not be expanded. Rewrite the
+    # CURIEs to their canonical prefix first.
+    df = bdf.df.copy()
+    for column in ("subject_id", "predicate_id"):
+        if column in df.columns:
+            df[column] = df[column].map(
+                lambda v: (
+                    bdf.converter.standardize_curie(v, passthrough=True)
+                    if isinstance(v, str)
+                    else v
+                )
+            )
+    bdf = BabelonDataFrame(df=df, converter=bdf.converter)
     doc = to_babelon_linkml_document(bdf)
     graph = rdflib_dumper.as_rdf_graph(
         element=doc,
