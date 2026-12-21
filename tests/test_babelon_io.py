@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from rdflib import Literal
 
@@ -189,6 +190,41 @@ class TestConvertFile(unittest.TestCase):
         original = logging.getLogger().getEffectiveLevel()
         convert_file(input_path=self.input_path, output=io.StringIO(), output_format="json")
         self.assertEqual(original, logging.getLogger().getEffectiveLevel())
+
+    def test_conversion_does_not_touch_the_root_logger(self):
+        """The root level stays put while the writer runs."""
+        import logging
+
+        seen = []
+
+        def writer(df, output, serialisation):
+            seen.append(logging.getLogger().level)
+
+        root = logging.getLogger()
+        original = root.level
+        try:
+            root.setLevel(logging.INFO)
+            with mock.patch(
+                "babelon.babelon_io._get_writer_function", return_value=(writer, "json")
+            ):
+                convert_file(input_path=self.input_path, output=io.StringIO())
+        finally:
+            root.setLevel(original)
+        self.assertEqual([logging.INFO], seen)
+
+    def test_logging_levels_are_restored_when_the_writer_fails(self):
+        """A failing conversion leaves every logger level as it was."""
+        import logging
+
+        def writer(df, output, serialisation):
+            raise RuntimeError("boom")
+
+        names = ("", "linkml_runtime", "rdflib")
+        before = [logging.getLogger(name).level for name in names]
+        with mock.patch("babelon.babelon_io._get_writer_function", return_value=(writer, "json")):
+            with self.assertRaises(RuntimeError):
+                convert_file(input_path=self.input_path, output=io.StringIO())
+        self.assertEqual(before, [logging.getLogger(name).level for name in names])
 
 
 class TestParseFile(unittest.TestCase):

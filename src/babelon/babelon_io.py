@@ -65,14 +65,16 @@ def convert_file(
     )
     write_func, fileformat = _get_writer_function(output_format=output_format, output=output)
 
-    # We need to silence logging for the LinkML parts as it is way too verbose
-    original_level = logging.getLogger().getEffectiveLevel()
-    logging.getLogger().setLevel(logging.CRITICAL)
-
-    write_func(babelon_df, output, serialisation=fileformat)  # type: ignore
-
-    # Restore the original logging level
-    logging.getLogger().setLevel(original_level)
+    # LinkML and rdflib log prefix and namespace warnings on every conversion.
+    noisy = [logging.getLogger(name) for name in ("linkml_runtime", "rdflib")]
+    original_levels = [logger.level for logger in noisy]
+    for logger in noisy:
+        logger.setLevel(logging.CRITICAL)
+    try:
+        write_func(babelon_df, output, serialisation=fileformat)  # type: ignore
+    finally:
+        for logger, level in zip(noisy, original_levels):
+            logger.setLevel(level)
 
 
 DFWriter = Callable[[BabelonDataFrame, TextIO], None]
