@@ -112,8 +112,8 @@ the ontology, so that it is reviewed again.
   ontologies and common vocabularies such as `rdfs`, `oboInOwl` and `IAO`.
 - **Language codes.** Use the same language tags as in RDF, for example `en`, `de`, `fr` or
   `pt-BR`.
-- **File names.** Name Babelon files `*.babelon.tsv`. `babelon parse` relies on this to name
-  the synonym file it writes next to the output.
+- **File names.** Name Babelon files `*.babelon.tsv`. `babelon parse` turns `x.babelon.tsv`
+  into `x.synonyms.tsv` for the synonym file it writes next to the output.
 - **Unknown columns.** You may add your own columns while you work. `convert` drops columns
   that are not part of the schema by default; `prepare-translation` and `merge` drop them when
   you pass `--drop-unknown-columns true`.
