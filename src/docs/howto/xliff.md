@@ -110,9 +110,3 @@ This writes two files:
     `.synonyms.`. If the output name has no `.babelon.`, `.synonyms` goes before the extension:
     `-o hp-nl.tsv` writes `hp-nl.synonyms.tsv`. Standard output has no file name, so without
     `-o` the synonyms are not written and `babelon parse` prints a warning with their number.
-
-!!! warning "Term ids must have ten characters"
-
-    The parser takes the term id from the first ten characters of the unit id, so it only
-    reads ids as long as `HP_0000001`. Ids from ontologies with longer prefixes or numbers,
-    such as `MONDO_0000001`, come out truncated.
