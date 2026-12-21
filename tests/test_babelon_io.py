@@ -7,7 +7,7 @@ import os
 import tempfile
 import unittest
 
-from rdflib import Literal
+from rdflib import Literal, URIRef
 
 from babelon.babelon_io import (
     _get_writer_function,
@@ -140,6 +140,16 @@ class TestGraphConversion(unittest.TestCase):
             str(o) for o in graph.objects() if isinstance(o, Literal) and o.language == "de"
         ]
         self.assertIn('Ein sogenanntes "Fieber".', literals)
+
+    def test_oio_predicate_expands_to_oboinowl(self):
+        """The ``oio`` prefix that OAK returns resolves to the oboInOwl namespace."""
+        df = _create_simple_example_for_testing()
+        df.loc[0, "predicate_id"] = "oio:hasExactSynonym"
+        graph = to_owl_graph(BabelonDataFrame(df=df))
+        exact_synonym = URIRef("http://www.geneontology.org/formats/oboInOwl#hasExactSynonym")
+        fever = URIRef("http://purl.obolibrary.org/obo/HP_0001945")
+        self.assertIn(Literal("Fieber", lang="de"), list(graph.objects(fever, exact_synonym)))
+        self.assertNotIn(URIRef("oio:hasExactSynonym"), set(graph.predicates()))
 
     def test_conversion_does_not_leak_temporary_files(self):
         """KNOWN BUG: every conversion leaves a temp file behind.
