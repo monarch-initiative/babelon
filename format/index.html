@@ -1377,8 +1377,8 @@ the ontology, so that it is reviewed again.</p>
   ontologies and common vocabularies such as <code>rdfs</code>, <code>oboInOwl</code> and <code>IAO</code>.</li>
 <li><strong>Language codes.</strong> Use the same language tags as in RDF, for example <code>en</code>, <code>de</code>, <code>fr</code> or
   <code>pt-BR</code>.</li>
-<li><strong>File names.</strong> Name Babelon files <code>*.babelon.tsv</code>. <code>babelon parse</code> relies on this to name
-  the synonym file it writes next to the output.</li>
+<li><strong>File names.</strong> Name Babelon files <code>*.babelon.tsv</code>. <code>babelon parse</code> turns <code>x.babelon.tsv</code>
+  into <code>x.synonyms.tsv</code> for the synonym file it writes next to the output.</li>
 <li><strong>Unknown columns.</strong> You may add your own columns while you work. <code>convert</code> drops columns
   that are not part of the schema by default; <code>prepare-translation</code> and <code>merge</code> drop them when
   you pass <code>--drop-unknown-columns true</code>.</li>

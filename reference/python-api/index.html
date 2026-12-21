@@ -3648,8 +3648,11 @@ the output file extension.</p>
     <div class="doc doc-contents first">
 
         <p>Parse a file in another format, currently XLIFF, into a Babelon TSV file.</p>
-<p>Synonyms are written to a ROBOT template next to the output, named by replacing
-<code>.babelon.</code> in the output file name with <code>.synonyms.</code>.</p>
+<p>Synonyms are written to a ROBOT template next to the output: <code>.babelon.</code> in
+the output file name is replaced by <code>.synonyms.</code>, or, if the name has no
+<code>.babelon.</code>, <code>.synonyms</code> is inserted before the extension. When the output
+is a stream without a file name (stdout), the synonyms are not written and a
+warning is printed to stderr.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>

@@ -1434,7 +1434,10 @@ version. Run <code>babelon &lt;command&gt; --help</code> for the same text in a 
 <h3 id="babelon-parse">babelon parse<a class="headerlink" href="#babelon-parse" title="Permanent link">&para;</a></h3>
 <p>Parse a file in one of the supported formats (currently XLIFF) into a Babelon TSV file.</p>
 <p>Synonyms in the XLIFF file are written to a separate ROBOT template next to the
-output, with <code>.babelon.</code> in the output file name replaced by <code>.synonyms.</code>.</p>
+output, with <code>.babelon.</code> in the output file name replaced by <code>.synonyms.</code>
+(<code>hp-nl.babelon.tsv</code> gives <code>hp-nl.synonyms.tsv</code>). Other names get <code>.synonyms</code>
+before the extension (<code>hp-nl.tsv</code> gives <code>hp-nl.synonyms.tsv</code>). When writing to
+stdout, synonyms are not written and a warning is printed; use <code>-o</code> to keep them.</p>
 <p>Example:</p>
 <div class="highlight"><pre><span></span><code>babelon parse hp-nl.xliff -o hp-nl.babelon.tsv
 </code></pre></div>

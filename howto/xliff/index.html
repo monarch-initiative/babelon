@@ -1196,12 +1196,12 @@ remove them first.</p>
 </tr>
 </tbody>
 </table>
-<div class="admonition warning">
-<p class="admonition-title">Name the output <code>*.babelon.tsv</code></p>
+<div class="admonition note">
+<p class="admonition-title">Synonym file name</p>
 <p>The synonym file name is made by replacing <code>.babelon.</code> in the output name with
-<code>.synonyms.</code>. If the output name has no <code>.babelon.</code>, the synonyms are lost; if you write to
-standard output, they go to a file called <code>&lt;stdout&gt;</code>. Always pass <code>-o</code> with a name like
-<code>hp-nl.babelon.tsv</code>.</p>
+<code>.synonyms.</code>. If the output name has no <code>.babelon.</code>, <code>.synonyms</code> goes before the extension:
+<code>-o hp-nl.tsv</code> writes <code>hp-nl.synonyms.tsv</code>. Standard output has no file name, so without
+<code>-o</code> the synonyms are not written and <code>babelon parse</code> prints a warning with their number.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Term ids must have ten characters</p>
