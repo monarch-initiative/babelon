@@ -680,20 +680,50 @@ class TestProfileLanguageAndFailures(unittest.TestCase):
         self.assertEqual("Fever|de", out.at[0, "translation_value"])
 
     def test_missing_translation_language_read_from_tsv_falls_back(self):
-        """An empty translation_language cell in a TSV (read as NaN) uses language_code."""
+        """An empty translation_language cell in a TSV (read as NaN) uses language_code.
+
+        Empty cells of a row whose translation fails stay empty and are not written as "nan".
+        """
         path = str(test_out_dir / "missing_language.babelon.tsv")
         with open(path, "w") as f:
             f.write(
                 "source_language\tsource_value\tsubject_id\tpredicate_id\t"
                 "translation_language\ttranslation_value\ttranslation_status\n"
                 "en\tFever\tHP:0001945\trdfs:label\t\t\tNOT_TRANSLATED\n"
+                "en\tStroke\tHP:0001297\trdfs:label\t\t\tNOT_TRANSLATED\n"
             )
         df = pd.read_csv(path, sep="\t")
-        translator = _RecordingTranslator()
-        out = self._run(df, translator, language_code="nl")
+        translator = _RecordingTranslator(fixed={"Stroke": ""})
+        with self.assertLogs(level="WARNING"):
+            out = self._run(df, translator, language_code="nl")
 
-        self.assertEqual(["nl"], [lang for _, lang in translator.batch_calls])
+        self.assertEqual([(["Fever", "Stroke"], "nl")], translator.batch_calls)
         self.assertEqual("nl", out.at[0, "translation_language"])
+        self.assertEqual("Fever|nl", out.at[0, "translation_value"])
+        self.assertEqual("", out.at[1, "translation_language"])
+        self.assertEqual("", out.at[1, "translation_value"])
+        self.assertEqual("NOT_TRANSLATED", out.at[1, "translation_status"])
+
+    def test_none_translation_value_is_translated(self):
+        """A translation_value of None is missing, not an existing translation "None"."""
+        df = pd.DataFrame(
+            [
+                {
+                    "source_language": "en",
+                    "source_value": "Fever",
+                    "subject_id": "HP:0001945",
+                    "predicate_id": "rdfs:label",
+                    "translation_language": "de",
+                    "translation_value": None,
+                    "translation_status": "NOT_TRANSLATED",
+                }
+            ]
+        )
+        translator = _RecordingTranslator()
+        out = self._run(df, translator, language_code="de")
+
+        self.assertEqual([(["Fever"], "de")], translator.batch_calls)
+        self.assertEqual("Fever|de", out.at[0, "translation_value"])
 
     def test_missing_source_value_is_skipped(self):
         """A row with an empty or missing source_value is never sent as "nan"."""

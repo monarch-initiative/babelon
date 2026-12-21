@@ -442,8 +442,9 @@ def translate_profile(
 
     # Format the date as YYYY-MM-DD
     formatted_date = today.strftime("%Y-%m-%d")
-    translated_df = babelon_df.copy()
-    translated_df = translated_df.astype(str)
+    # Missing cells (NaN from an empty TSV cell, None from Python) become "" in every
+    # column, so they are neither sent to the backend nor written back as "nan" or "None".
+    translated_df = babelon_df.fillna("").astype(str)
 
     def _checkpoint():
         if checkpoint_path:
@@ -468,13 +469,9 @@ def translate_profile(
     # sent to one language at a time, and rows may each carry their own.
     pending: Dict[str, List] = {}
     for index, row in translated_df.iterrows():
-        # Read missing values from the input frame: astype(str) above turns them into
-        # "nan" or "None", which would be sent to the backend.
-        translation_language = _get_translation_language(
-            babelon_df.at[index, "translation_language"], language_code
-        )
+        translation_language = _get_translation_language(row["translation_language"], language_code)
         source_value = row["source_value"]
-        if pd.isna(babelon_df.at[index, "source_value"]) or not source_value:
+        if not source_value:
             logging.warning(f"No source_value at index {index}, row: {row}")
             continue
         existing_translation_value = row.get("translation_value", None)
