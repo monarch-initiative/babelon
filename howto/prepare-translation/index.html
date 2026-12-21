@@ -1162,9 +1162,7 @@ whether they work depends on the adapter.</p>
 <div class="admonition warning">
 <p class="admonition-title">Synonyms</p>
 <p>The <code>pronto</code> and <code>simpleobo</code> adapters return no synonyms through this lookup. An adapter
-for an OWL file (<code>--oak-adapter my.owl</code>) does, under the CURIE <code>oio:hasExactSynonym</code>, but
-<code>babelon convert</code> does not know the <code>oio</code> prefix. Rename the prefix to <code>oboInOwl:</code> in the
-<code>predicate_id</code> column before you convert such a table to OWL.</p>
+for an OWL file (<code>--oak-adapter my.owl</code>) does, under the CURIE <code>oio:hasExactSynonym</code>.</p>
 </div>
 <p>Without <code>--term-list</code>, every entity the adapter lists is included. With an adapter for an OWL
 file that also means annotation properties and synonym types, not just classes. To translate
