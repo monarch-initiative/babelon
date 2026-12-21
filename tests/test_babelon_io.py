@@ -1,5 +1,6 @@
 """Tests for the parse/convert IO layer."""
 
+import contextlib
 import glob
 import io
 import json
@@ -7,7 +8,9 @@ import os
 import tempfile
 import unittest
 
+import pandas as pd
 from rdflib import Literal, URIRef
+from rdflib import Literal
 
 from babelon.babelon_io import (
     _get_writer_function,
@@ -201,8 +204,80 @@ class TestConvertFile(unittest.TestCase):
         self.assertEqual(original, logging.getLogger().getEffectiveLevel())
 
 
+XLIFF_WITH_SYNONYMS = """<?xml version="1.0" encoding="utf-8"?>
+<xliff version="1.2">
+  <file original="HPO_classes" source-language="en-US">
+    <body>
+      <trans-unit id="HP_0001945_label">
+        <source xml:lang="en">Fever</source>
+        <target xml:lang="nl" state="translated">Koorts</target>
+      </trans-unit>
+      <trans-unit id="HP_0001945_synonyms">
+        <source xml:lang="en">Pyrexia</source>
+        <target xml:lang="nl" state="translated">Hoge temperatuur#Verhoging</target>
+      </trans-unit>
+    </body>
+  </file>
+</xliff>
+"""
+
+
 class TestParseFile(unittest.TestCase):
     """Tests for the parse entry point."""
+
+    def setUp(self) -> None:
+        """Write an XLIFF file with one label and two synonyms."""
+        self.dir = tempfile.mkdtemp(dir=test_out_dir)
+        self.xliff_path = os.path.join(self.dir, "input.xliff")
+        with open(self.xliff_path, "w") as handle:
+            handle.write(XLIFF_WITH_SYNONYMS)
+
+    def _parse_to(self, out_path):
+        """Parse the XLIFF file into ``out_path`` and return the babelon table written."""
+        with open(out_path, "w") as handle:
+            parse_file(input_path=self.xliff_path, output_path=handle)
+        return pd.read_csv(out_path, sep="\t")
+
+    def test_babelon_infix_is_replaced_for_the_synonyms_file(self):
+        """``x.babelon.tsv`` gets its synonyms in ``x.synonyms.tsv``."""
+        df = self._parse_to(os.path.join(self.dir, "out.babelon.tsv"))
+        self.assertEqual(["Koorts"], list(df["translation_value"]))
+
+        synonyms = pd.read_csv(os.path.join(self.dir, "out.synonyms.tsv"), sep="\t")
+        self.assertIn("Verhoging", list(synonyms["translation_value"]))
+
+    def test_synonyms_are_kept_without_babelon_infix(self):
+        """``x.tsv`` gets its synonyms in ``x.synonyms.tsv`` and keeps its own rows."""
+        df = self._parse_to(os.path.join(self.dir, "out.tsv"))
+        self.assertEqual(["Koorts"], list(df["translation_value"]))
+
+        synonyms = pd.read_csv(os.path.join(self.dir, "out.synonyms.tsv"), sep="\t")
+        self.assertIn("Hoge temperatuur", list(synonyms["translation_value"]))
+        self.assertIn("Verhoging", list(synonyms["translation_value"]))
+
+    def test_babelon_in_a_directory_name_is_left_alone(self):
+        """Only the file name is rewritten, never a directory on the path."""
+        sub = os.path.join(self.dir, "run.babelon.d")
+        os.mkdir(sub)
+        self._parse_to(os.path.join(sub, "out.tsv"))
+        self.assertTrue(os.path.exists(os.path.join(sub, "out.synonyms.tsv")))
+
+    def test_stream_output_warns_instead_of_writing_a_stray_file(self):
+        """With no file name (stdout), synonyms are reported, not written to ``<stdout>``."""
+        out = io.StringIO()
+        out.name = "<stdout>"  # type: ignore[misc]
+        err = io.StringIO()
+        cwd = os.getcwd()
+        os.chdir(self.dir)
+        try:
+            with contextlib.redirect_stderr(err):
+                parse_file(input_path=self.xliff_path, output_path=out)
+        finally:
+            os.chdir(cwd)
+
+        self.assertIn("Koorts", out.getvalue())
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "<stdout>")))
+        self.assertIn("2 synonyms", err.getvalue())
 
     def test_unsupported_extension_is_rejected(self):
         """A format babelon cannot read is reported clearly."""

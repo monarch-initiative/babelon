@@ -93,7 +93,10 @@ def parse(input, output):
     """Parse a file in one of the supported formats (currently XLIFF) into a Babelon TSV file.
 
     Synonyms in the XLIFF file are written to a separate ROBOT template next to the
-    output, with `.babelon.` in the output file name replaced by `.synonyms.`.
+    output, with `.babelon.` in the output file name replaced by `.synonyms.`
+    (`hp-nl.babelon.tsv` gives `hp-nl.synonyms.tsv`). Other names get `.synonyms`
+    before the extension (`hp-nl.tsv` gives `hp-nl.synonyms.tsv`). When writing to
+    stdout, synonyms are not written and a warning is printed; use `-o` to keep them.
 
     Example:
 
