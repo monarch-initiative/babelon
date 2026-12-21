@@ -86,7 +86,7 @@ def babelon(verbose=0, quiet=False) -> None:
         info_log.setLevel(level=logging.INFO)
     else:
         info_log.setLevel(level=logging.WARNING)
-    http_level = logging.NOTSET if verbose >= 3 else logging.WARNING
+    http_level = logging.NOTSET if verbose >= 3 else max(logging.WARNING, info_log.level)
     for name in HTTP_CLIENT_LOGGERS:
         logging.getLogger(name).setLevel(http_level)
 

@@ -414,14 +414,15 @@ class TestTopLevelCli(unittest.TestCase):
         self.assertEqual([logging.WARNING, logging.INFO, logging.DEBUG, logging.ERROR], levels)
 
     def test_http_client_loggers_are_quiet_below_vvv(self):
-        """The HTTP client libraries only log below WARNING with -vvv."""
+        """The HTTP client libraries only log below WARNING with -vvv, and only errors with -q."""
         import logging
 
         names = ("httpx", "httpcore", "openai", "anthropic", "deepl")
-        default, debug, all_logs = self._levels_after([[], ["-vv"], ["-vvv"]], names)
+        default, debug, all_logs, quiet = self._levels_after([[], ["-vv"], ["-vvv"], ["-q"]], names)
         self.assertEqual((logging.WARNING,) * len(names), default)
         self.assertEqual((logging.WARNING,) * len(names), debug)
         self.assertEqual((logging.NOTSET,) * len(names), all_logs)
+        self.assertEqual((logging.ERROR,) * len(names), quiet)
 
     def test_help_lists_every_subcommand(self):
         """All registered subcommands are discoverable from --help."""
