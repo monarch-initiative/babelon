@@ -1,12 +1,9 @@
 """Translation Profile."""
 
-import logging
 from pathlib import Path
 
 import pandas as pd
 from tabulate import tabulate
-
-logging.basicConfig(format="%(message)s", level=logging.DEBUG)
 
 
 def table_print(title: str, data: pd.DataFrame):

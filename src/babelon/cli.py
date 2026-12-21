@@ -70,6 +70,7 @@ output_directory_option = click.option(
 @click.option("-q", "--quiet", type=bool, is_flag=True, default=False, help="Only log errors.")
 def babelon(verbose=1, quiet=False) -> None:
     """Babelon: manage ontology translations and language profiles."""  # noqa: DAR101
+    logging.basicConfig(format="%(message)s")
     if verbose > 2:
         info_log.setLevel(level=logging.INFO)
     elif verbose == 2:

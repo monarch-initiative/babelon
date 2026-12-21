@@ -15,6 +15,8 @@ import validators
 from curies import Converter
 from sssom.util import get_converter as get_sssom_converter
 
+logger = logging.getLogger(__name__)
+
 
 def parse_babelon(input_path, drop_unknown_columns: bool = False):
     """Parse a babelon TSV file into a BabelonDataFrame."""
@@ -39,7 +41,7 @@ def raise_for_bad_path(file_path: Union[str, Path]) -> None:
         if not file_path.is_file():
             raise FileNotFoundError(f"{file_path} is not a valid file path or url.")
     elif not isinstance(file_path, str):
-        logging.info("Path provided to raise_for_bad_path() is neither a Path nor str-like object.")
+        logger.info("Path provided to raise_for_bad_path() is neither a Path nor str-like object.")
     elif not validators.url(file_path) and not os.path.exists(file_path):
         raise FileNotFoundError(f"{file_path} is not a valid file path or url.")
 
@@ -86,7 +88,7 @@ def _get_file_extension(file: Union[str, Path, TextIO]) -> str:
         if file.suffix:
             return file.suffix.strip(punctuation)
         else:
-            logging.warning(
+            logger.warning(
                 f"Cannot guess format from {file}, despite appearing to be a Path-like object."
             )
     elif isinstance(file, str):
@@ -96,8 +98,8 @@ def _get_file_extension(file: Union[str, Path, TextIO]) -> str:
             f_format = parts[-1]
             return f_format.strip(punctuation)
         else:
-            logging.warning(f"Cannot guess format from {filename}")
-    logging.info("Cannot guess format extension for this file, assuming TSV.")
+            logger.warning(f"Cannot guess format from {filename}")
+    logger.info("Cannot guess format extension for this file, assuming TSV.")
     return "tsv"
 
 
