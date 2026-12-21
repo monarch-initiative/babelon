@@ -695,6 +695,31 @@ class TestProfileLanguageAndFailures(unittest.TestCase):
         self.assertEqual(["nl"], [lang for _, lang in translator.batch_calls])
         self.assertEqual("nl", out.at[0, "translation_language"])
 
+    def test_missing_source_value_is_skipped(self):
+        """A row with an empty or missing source_value is never sent as "nan"."""
+        df = pd.DataFrame(
+            [
+                {
+                    "source_language": "en",
+                    "source_value": source_value,
+                    "subject_id": f"HP:{i:07d}",
+                    "predicate_id": "rdfs:label",
+                    "translation_language": "de",
+                    "translation_value": "",
+                    "translation_status": "NOT_TRANSLATED",
+                }
+                for i, source_value in enumerate([None, float("nan"), "", "Fever"])
+            ]
+        )
+        translator = _RecordingTranslator(batch_size=10)
+        with self.assertLogs(level="WARNING") as logs:
+            out = self._run(df, translator, language_code="de")
+
+        self.assertEqual([(["Fever"], "de")], translator.batch_calls)
+        for index in range(3):
+            self.assertEqual("NOT_TRANSLATED", out.at[index, "translation_status"])
+        self.assertEqual(3, sum("No source_value" in message for message in logs.output))
+
     def test_failed_translation_leaves_the_row_untouched(self):
         """A row the backend returns nothing for is not marked as a CANDIDATE translation."""
         df = pd.DataFrame(

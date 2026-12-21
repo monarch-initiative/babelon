@@ -468,13 +468,13 @@ def translate_profile(
     # sent to one language at a time, and rows may each carry their own.
     pending: Dict[str, List] = {}
     for index, row in translated_df.iterrows():
-        # Read the language from the input frame: astype(str) above turns a missing
-        # value into "nan" or "None", which would be sent as the target language.
+        # Read missing values from the input frame: astype(str) above turns them into
+        # "nan" or "None", which would be sent to the backend.
         translation_language = _get_translation_language(
             babelon_df.at[index, "translation_language"], language_code
         )
         source_value = row["source_value"]
-        if not source_value:
+        if pd.isna(babelon_df.at[index, "source_value"]) or not source_value:
             logging.warning(f"No source_value at index {index}, row: {row}")
             continue
         existing_translation_value = row.get("translation_value", None)
