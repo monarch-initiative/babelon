@@ -605,17 +605,8 @@ class TestOpenAITranslator(unittest.TestCase):
         self.assertIn("fever", prompt)
         self.assertIn("de", prompt)
 
-    @unittest.expectedFailure
     def test_translate_does_not_silence_the_root_logger(self):
-        """KNOWN BUG: the backend pins the root logger to CRITICAL and never restores it.
-
-        ``OpenAITranslator.translate`` calls
-        ``logging.getLogger().setLevel(logging.CRITICAL)`` on every invocation
-        with no save/restore, so after the first translation all logging in the
-        process is dead -- including the warnings ``translate_profile`` and
-        ``prepare_translation_for_ontology`` emit about skipped rows. Remove this
-        expectation once the level is scoped or removed.
-        """
+        """A translation leaves the root logger level unchanged."""
         import logging
 
         from babelon.translate import OpenAITranslator

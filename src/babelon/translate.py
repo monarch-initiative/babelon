@@ -123,14 +123,12 @@ If no translation can be found for whatever reason, including that the translati
 language is the same as the language of the text to translate, return an empty string.
 Give no comments, no explanations. Just the translation or an empty string."""
 
-        logging.getLogger().setLevel(logging.CRITICAL)
-
         try:
             response = self.model.prompt(prompt)
             translated_value = response.text()
             return translated_value
         except Exception as e:
-            logging.getLogger().warning(f"An error occurred: {e}")
+            logger.warning(f"An error occurred: {e}")
             return ""
 
 

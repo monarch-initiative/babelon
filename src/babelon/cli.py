@@ -22,6 +22,8 @@ from babelon.utils import (
 )
 
 info_log = logging.getLogger()
+# HTTP client libraries used by the translation backends; they log every request.
+HTTP_CLIENT_LOGGERS = ("httpx", "httpcore", "openai", "anthropic", "deepl")
 # Click input options common across commands
 input_argument = click.argument("input", required=False, type=click.Path())
 
@@ -67,7 +69,10 @@ output_directory_option = click.option(
 
 @click.group()
 @click.option(
-    "-v", "--verbose", count=True, help="Increase logging output (-v for INFO, -vv for DEBUG)."
+    "-v",
+    "--verbose",
+    count=True,
+    help="Increase logging output (-v for INFO, -vv for DEBUG, -vvv to include HTTP clients).",
 )
 @click.option("-q", "--quiet", type=bool, is_flag=True, default=False, help="Only log errors.")
 def babelon(verbose=0, quiet=False) -> None:
@@ -81,6 +86,9 @@ def babelon(verbose=0, quiet=False) -> None:
         info_log.setLevel(level=logging.INFO)
     else:
         info_log.setLevel(level=logging.WARNING)
+    http_level = logging.NOTSET if verbose >= 3 else logging.WARNING
+    for name in HTTP_CLIENT_LOGGERS:
+        logging.getLogger(name).setLevel(http_level)
 
 
 # Input and metadata would be files (file paths). Check if exists.
